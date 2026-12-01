@@ -5,17 +5,21 @@ import { Action, Page, styles } from './src/shared/ui';
 import { ApiError, currentUser, type Profile } from './src/features/auth/api';
 import { AuthScreen } from './src/features/auth/AuthScreen';
 import { clearToken, readToken } from './src/features/auth/session';
+import { HomeScreen } from './src/features/recipes/HomeScreen';
 
 function SessionGate() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [phase, setPhase] = useState<'loading' | 'ready' | 'retry'>('loading');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+
   const restore = useCallback(async () => {
     setPhase('loading');
     setMessage('');
+
     try {
       const token = await readToken();
+
       if (token) {
         try {
           setProfile(await currentUser(token));
@@ -25,10 +29,12 @@ function SessionGate() {
           ) {
             throw error;
           }
+
           await clearToken();
           setMessage('Your session expired. Please log in again.');
         }
       }
+
       setPhase('ready');
     } catch {
       setMessage(
@@ -37,12 +43,14 @@ function SessionGate() {
       setPhase('retry');
     }
   }, []);
+
   useEffect(() => {
     restore();
   }, [restore]);
 
   async function logout() {
     setBusy(true);
+
     try {
       await clearToken();
       setProfile(null);
@@ -62,15 +70,17 @@ function SessionGate() {
       </Page>
     );
   }
+
   if (phase === 'retry') {
     return (
       <Page>
         <Text style={styles.copy}>{message}</Text>
         <Action label="Retry" onPress={restore} />
-        <Action disabled={busy} secondary label="Log out" onPress={logout} />
+        <Action secondary disabled={busy} label="Log out" onPress={logout} />
       </Page>
     );
   }
+
   if (!profile) {
     return (
       <AuthScreen
@@ -82,19 +92,14 @@ function SessionGate() {
       />
     );
   }
+
   return (
-    <Page>
-      <Text style={styles.brand}>Second Serving</Text>
-      <Text accessibilityRole="header" style={styles.title}>
-        Welcome, {profile.firstName}
-      </Text>
-      {!!message && (
-        <Text accessibilityRole="alert" style={styles.error}>
-          {message}
-        </Text>
-      )}
-      <Action secondary disabled={busy} label="Log out" onPress={logout} />
-    </Page>
+    <HomeScreen
+      firstName={profile.firstName}
+      errorMessage={message}
+      isLoggingOut={busy}
+      onLogout={logout}
+    />
   );
 }
 
